@@ -1,36 +1,32 @@
-# Solidity Group Project Alchemy
+# Solidity Project — Tamirat Kebede Worati
 
-This repository is for a Solidity group laboratory assignment. It is organized for collecting course materials, individual practice work, screenshots, and the final shared project.
+This repository is my personal submission for the Solidity laboratory assignment. It collects the course materials, every practice exercise I worked through, screenshots that prove course progress, and the final project — all organized into clear folders.
 
 ## Course
 
-Chosen course: Learn Solidity by Alchemy University.
+Chosen course: **Learn Solidity** by Alchemy University.
 
 Course link: https://www.alchemy.com/university/courses/solidity
 
 Submission deadline: May 06, 2026
 
-## Team Members
+## Student
 
 | Name | ID | Section | Year |
 | :--- | :--- | :--- | :--- |
-| Abdi Sileshi | UGR/25299/14 | Section 1 | 5th Year |
-| Miraf Amare | UGR/25308/14 | Section 1 | 5th Year |
-| Yohanan Solomon | UGR/25476/14 | Section 1 | 5th Year |
-| Milki Alemu | UGR/25517/14 | Section 1 | 5th Year |
-| Fitsum Teka |  UGR/25652/14 | Section 1 | 5th Year |
+| Tamirat Kebede Worati | UGR/25349/14 | Section 1 | 5th Year |
 
 ## Folder Structure
 
-- `course-materials/` - Shared notes, slides, and resource links.
-- `code/` - Individual folders for each team member's Solidity practice code.
-- `screenshots/` - Individual folders for screenshots and proof of work.
-- `final-project/` - Shared final project contracts, scripts, and documentation.
+- `course-materials/` — Notes, slides, and resource links from the course.
+- `code/` — My Solidity practice code, grouped by topic level.
+- `screenshots/` — Screenshots and proof of course progress.
+- `final-project/` — Final project contracts, scripts, and documentation.
 
-Each team member has these code sections:
+My code is split into the following sections:
 
-- `basics/` - Beginner Solidity exercises.
-- `intermediate/` - Intermediate Solidity exercises.
-- `projects/` - Personal mini-projects or experiments.
+- `basics/` — Beginner Solidity exercises.
+- `intermediate/` — Intermediate Solidity exercises.
+- `projects/` — Personal mini-projects and experiments.
 
 Empty folders are preserved with `.keep` files until real content is added.

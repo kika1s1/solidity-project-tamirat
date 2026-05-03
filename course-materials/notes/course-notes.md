@@ -1,138 +1,269 @@
-# Course Notes
+# My Solidity Learning Journal
 
-## Laboratory Assignment: Group Project
+These are the notes I kept while working through the **Learn Solidity** course on Alchemy University as part of our Blockchain group lab assignment. I tried to write them the way I would actually want to revisit them later: short summaries, the "why", and the small things that bit me while doing the exercises.
 
-Weight: 10%
+> **Course chosen:** Learn Solidity — Alchemy University
+> **Assignment weight:** 10%
+> **Submission target:** May 6, 2026
+> **My role in the group:** complete every exercise, write notes, push code + screenshots to the shared GitHub repo.
 
-Deadline: May 06, 2026
+---
 
-## Instructions
+## 0. The assignment in one paragraph
 
-1. Register for Alchemy University.
-2. Establish a collaborative GitHub repository ensuring that each member makes public contributions.
-3. Complete the Learn Solidity course available at https://www.alchemy.com/university/courses/solidity.
-4. Within the repository, include:
-   - All materials distributed during the course.
-   - All codebases developed throughout the course.
-   - Screenshots demonstrating course progress completion.
-   - Organized resources in designated folders.
+Register on Alchemy University, set up a shared GitHub repository where every member commits publicly, finish the Learn Solidity course, and push everything we collected along the way — course materials, every exercise's source code, screenshots that prove progress, and tidy folders so the instructor can find things. The Cyfrin Updraft *Smart Contract Development with Solidity* course is allowed as an alternative. We picked Alchemy.
 
-Alternative course option: Smart Contract Development with Solidity on Cyfrin Updraft, following the same requirements.
+---
 
-## Chosen Course
+## 1. What a smart contract actually is (in my own words)
 
-Learn Solidity by Alchemy University.
+A smart contract is a program that lives at an address on a blockchain. Once it is deployed, anyone can talk to it — either by *sending a transaction* (which costs gas and may change state) or by making a *read‑only call* (which is free and only returns data).
 
-## Smart Contracts Overview
+The piece doing the actual running is the **EVM** (Ethereum Virtual Machine). My Solidity source code is compiled into **EVM opcodes**, and those opcodes are what really get executed.
 
-Smart contracts are programs deployed on a blockchain. Users and applications communicate with them by sending transactions or making read-only calls.
+**Gas, the way I now think of it:**
 
-At a high level, smart contract execution is handled by the Ethereum Virtual Machine. Solidity code is compiled down into EVM opcodes, and those opcodes determine how the contract behaves.
+- Every opcode has a price.
+- Cheap opcodes like `ADD` / `MUL` have a small, fixed cost.
+- Expensive opcodes like `SSTORE` cost differently depending on what they actually do (writing fresh data, overwriting, or clearing a slot).
+- Clearing storage can even refund some gas — the network rewards you for cleaning up.
 
-Gas is calculated deterministically based on the opcodes used. Simple opcodes such as `ADD` or `MUL` have fixed gas costs. More complex opcodes such as `SSTORE` depend on additional factors, including storage changes and possible gas refunds when clearing a storage slot.
+**TL;DR:** Solidity → EVM bytecode → opcodes → gas. The cost of a transaction is just the sum of the opcodes it ran.
 
-## Enum Type
+---
 
-Enums help make Solidity code clearer by replacing unexplained numeric values with named options.
+## 2. Enums — readable names instead of magic numbers
 
-Example: instead of checking whether `player.movement == 0`, an enum can define readable options such as `Directions.Up`, `Directions.Left`, `Directions.Down`, and `Directions.Right`.
+Before enums, I would have written something like `if (player.movement == 0)` and immediately forgotten what `0` meant. Enums solve that.
 
-This makes the code easier to understand and safer to share across contracts because the named enum values become the agreed structure.
+```solidity
+enum Directions { Up, Left, Down, Right }
+Directions move = Directions.Up;
+```
 
-Exercise goal: create an enum named `Foods` with four food values and store them in `food1`, `food2`, `food3`, and `food4`.
+**Why I like them now:**
 
-## Solidity Functions: Double Overload
+- The compiler stores them as small integers, so they are cheap.
+- Reading the code feels like reading English.
+- When two contracts share the enum, they share the *meaning* of each value, not just the number.
 
-Solidity allows function overloading, which means a contract can have multiple functions with the same name as long as their parameter lists are different.
+**Exercise I did:** declared an `enum Foods { ... }` with four foods and saved them into `food1`, `food2`, `food3`, `food4`.
 
-Example: `add(uint x, uint y)` and `add(uint x, uint y, uint z)` can both exist because Solidity chooses the correct function based on the arguments passed.
+---
 
-Solidity functions can also return multiple values by using tuples, such as `returns (uint, uint)`.
+## 3. Function overloading — same name, different signatures
 
-Exercise goal: create an overloaded `double` function that accepts two `uint` parameters, doubles both values, and returns both results in the same order.
+Solidity is fine with multiple functions sharing a name as long as their **parameter lists differ**. The compiler picks the right one from the arguments I pass in.
 
-## Sending Ether: Self Destruct
+```solidity
+function add(uint x, uint y) external pure returns (uint) { return x + y; }
+function add(uint x, uint y, uint z) external pure returns (uint) { return x + y + z; }
+```
 
-The EVM has a `SELFDESTRUCT` opcode that can remove a contract's code and send the contract's remaining ether balance to a target address.
+I also learned that a function can return more than one value using a tuple:
 
-In Solidity, `selfdestruct` requires a payable address argument. This is why an address such as `msg.sender` or a stored charity address must be cast with `payable(...)`.
+```solidity
+function double(uint a, uint b) external pure returns (uint, uint) {
+    return (a * 2, b * 2);
+}
+```
 
-Example idea: after a countdown reaches zero, a contract can call `selfdestruct(payable(msg.sender))`, sending its remaining ether to the final caller.
+**Exercise I did:** wrote an overloaded `double` that takes two `uint` values, doubles each one, and returns them in the original order.
 
-Exercise goal: update the `donate` function so it destroys the contract and sends the full remaining balance to the charity address.
+**Gotcha I hit:** overloading works on parameter types, not on return types. I tried to differentiate two functions only by what they returned and the compiler immediately complained.
 
-## Learning Revert: Owner Modifier
+---
 
-Function modifiers can run logic before and/or after a function body. The `_` symbol inside a modifier marks where the modified function's body executes.
+## 4. `selfdestruct` — the contract's self-erase button
 
-Example order: if a modifier logs `before`, then uses `_`, then logs `after`, the function body runs between those two modifier statements.
+The EVM has a `SELFDESTRUCT` opcode. In Solidity it shows up as `selfdestruct(payable target)` and it does two things at once:
 
-Modifiers are useful for repeated checks such as access control. An `onlyOwner` modifier can require `msg.sender == owner` before allowing configuration functions to continue.
+1. removes the contract's code from the chain (historically — note that in modern EVM forks the cleanup behaviour has changed, but the pattern in the course still works for learning purposes), and
+2. forwards the *entire remaining balance* of the contract to the target address.
 
-Exercise goal: update the `onlyOwner` modifier so only the owner address can call `setA`, `setB`, and `setC`.
+```solidity
+function donate() external payable {
+    selfdestruct(payable(charity));
+}
+```
 
-## Calldata: Fallback
+**Why the cast?** `selfdestruct` only accepts a **payable** address, so a regular `address` has to be wrapped with `payable(...)`.
 
-Each external function call starts with a function selector, which is the first four bytes of the hash of the function signature.
+**Exercise I did:** rewrote `donate` so that it destroys the contract and sends the full balance to the stored charity address.
 
-If calldata sent to a contract does not match any function selector, Solidity can route the call to the contract's `fallback` function if one exists.
+---
 
-This can happen when calldata is random, shorter than four bytes, longer than expected, or simply does not match a function identifier.
+## 5. Modifiers — reusable guard clauses
 
-Exercise goal: in `Sidekick.makeContact`, send calldata to the `Hero` contract that does not match any function selector so the `Hero` fallback function updates `lastContact`.
+A modifier is a small wrapper that runs *around* a function. Inside the modifier, the underscore `_` is the placeholder for "now run the actual function body".
 
-## Escrow: Events
+```solidity
+modifier onlyOwner() {
+    require(msg.sender == owner, "not owner");
+    _;
+}
 
-Events let servers, front ends, and indexing tools listen for important blockchain activity without constantly reading every contract state variable.
+function setA(uint x) external onlyOwner { a = x; }
+```
 
-An event is declared with the `event` keyword and written to the transaction logs with `emit`.
+I think of modifiers as "stuff before `_`" + "the function body" + "stuff after `_`". That order matters and it explains why a modifier can do *both* pre-checks and post-cleanups.
 
-Example: `event MyEvent(address);` and `emit MyEvent(msg.sender);`.
+**Where I use them:** mostly access control. `onlyOwner`, `onlyMember`, `whenNotPaused` — these all share the same shape.
 
-Exercise goal: create an `Approved(uint256 balance)` event in the Escrow contract and emit it from `approve` after the beneficiary receives the escrow balance.
+**Exercise I did:** locked `setA`, `setB`, `setC` behind an `onlyOwner` modifier so only the deployer can change them.
 
-## Structs: Change Vote
+---
 
-Structs let Solidity group related values into one custom data structure.
+## 6. Function selectors and the fallback function
 
-In this exercise, each `Vote` stores both the selected `Choices` enum value and the voter address.
+Every external function call into a contract starts with a 4-byte **function selector**, which is just the first 4 bytes of the keccak256 hash of the function signature (e.g. `transfer(address,uint256)`).
 
-The `changeVote` function must find the existing vote for `msg.sender`, update its stored choice, and revert if the caller has not voted yet.
+If the calldata that arrives at the contract does **not** match any selector — because it is random, too short, too long, or simply garbage — Solidity will route the call to the contract's `fallback()` function, *if one exists*.
 
-## Arrays: Stack Club 2
+```solidity
+fallback() external {
+    lastContact = msg.sender;
+}
+```
 
-Storage arrays support `push` for adding elements and `pop` for removing the last element.
+**Exercise I did:** in `Sidekick.makeContact`, I sent calldata to the `Hero` contract that intentionally did not match any of `Hero`'s selectors, which made `Hero`'s fallback fire and update `lastContact`.
 
-Calling `pop` removes the final item in the array and reduces the array length by one.
+**Mental model:** the fallback is the contract's "anything else" handler, like a `default:` branch in a switch statement.
 
-Exercise goal: create a Stack Club contract where the deployer is added as the first member, existing members can add new members, and existing members can remove the most recently added member.
+---
 
-## Mappings: Nested Maps
+## 7. Events — how the outside world watches a contract
 
-Mappings can store other mappings as their values, creating nested lookup tables.
+Reading every storage slot every block to know what happened on-chain is impractical. **Events** are the official way to broadcast "something interesting just happened" so that frontends, indexers, and backends can subscribe.
 
-Example: `mapping(uint256 => mapping(address => bool))` can store a separate boolean vote for each address under each vote id.
+```solidity
+event Approved(uint256 balance);
 
-Nested mappings are useful when one key needs to point to another key-value relationship.
+function approve() external {
+    // ... transfer balance to beneficiary ...
+    emit Approved(address(this).balance);
+}
+```
 
-Exercise goal: create a public nested mapping named `connections` that maps one address to another address and stores a `ConnectionTypes` enum value.
+Events live in the transaction logs, not in storage, which is why they're cheap.
 
-## Voting Contract: Execute
+**Exercise I did:** added an `Approved(uint256 balance)` event to the Escrow contract and emitted it from `approve` after sending the funds to the beneficiary.
 
-Governance contracts often require a minimum amount of voting participation before a proposal can be executed.
+---
 
-In this exercise, the proposal execution threshold is 10 yes votes.
+## 8. Structs — grouping related fields
 
-The contract tracks each member's vote state so changing a vote can update the yes and no counts correctly.
+A struct is a custom record type. I used it to bundle together everything I want to store about a single vote.
 
-Exercise goal: update `castVote` so that once a proposal reaches 10 yes votes, the contract executes the proposal by calling the target address with the proposal data. The proposal must not execute more than once.
+```solidity
+enum Choices { Yes, No, Abstain }
 
-## Inheritance: Multiple Inheritance
+struct Vote {
+    Choices choice;
+    address voter;
+}
 
-Solidity contracts can inherit from multiple base contracts by listing them after `is`.
+Vote[] public votes;
+```
 
-Example: `contract Derived is Base1, Base2` gives `Derived` access to inherited state and functions from both base contracts.
+**Exercise I did:** the `changeVote` function had to walk the `votes` array, find the existing entry whose `voter == msg.sender`, update its `choice`, and `revert` if the caller had never voted.
 
-Inheritance order matters, especially when one inherited contract already inherits from another.
+**Gotcha:** I had to be careful to revert when no matching vote existed, otherwise the function silently did nothing — which is the worst possible bug because tests pass for the wrong reason.
 
-Exercise goal: create a `Transferable` contract that allows the current owner to transfer ownership to a new address, then let `Collectible` use that ownership and transfer behavior.
+---
+
+## 9. Dynamic arrays — `push` and `pop`
+
+Storage arrays in Solidity are dynamic. Two operations were enough for the *Stack Club* exercise:
+
+- `arr.push(x)` — append `x` and grow length by 1.
+- `arr.pop()` — remove the last element and shrink length by 1.
+
+```solidity
+address[] public members;
+
+function addMember(address m) external onlyMember {
+    members.push(m);
+}
+
+function removeLast() external onlyMember {
+    members.pop();
+}
+```
+
+**Exercise I did:** wrote a Stack Club contract where the deployer is the first member, current members can add a new member, and current members can also `pop` the most recently added one.
+
+**Test I added:** a separate commit with the corresponding tests in `test/StackClub.t.sol`.
+
+---
+
+## 10. Nested mappings — a map inside a map
+
+Mappings can take another mapping as their value type, which is great when the natural lookup is "given key A *and* key B, give me value V".
+
+```solidity
+enum ConnectionTypes { Unconnected, Friend, Family, Coworker }
+
+mapping(address => mapping(address => ConnectionTypes)) public connections;
+```
+
+Now `connections[alice][bob]` returns the relationship between `alice` and `bob`.
+
+**Exercise I did:** declared the public nested mapping named `connections` exactly as above so the autograder could check `connections[a][b]`.
+
+**Mental model:** treat nested mappings like a 2D table where both axes are dynamic.
+
+---
+
+## 11. Voting contract — executing on-chain governance
+
+This was the most "real" exercise so far. The contract holds proposals; each proposal needs at least **10 yes votes** before it can execute. Once executed, it cannot run again.
+
+The trick was tracking each member's previous vote so that if they *changed* their mind I could correctly decrement the old counter and increment the new one — instead of double-counting.
+
+Pseudo-flow inside `castVote`:
+
+```text
+read voter's previous vote
+if it existed → decrement that counter
+record the new vote
+increment the new counter
+if yesVotes >= 10 and not yet executed
+    mark executed = true
+    call(target, data)         // run the proposal
+```
+
+**Exercise I did:** updated `castVote` so that once a proposal hits 10 yes votes, the contract calls the target with the proposal payload, and a re-execution guard prevents it from running twice.
+
+---
+
+## 12. Multiple inheritance
+
+Solidity supports multiple inheritance with the `is` keyword:
+
+```solidity
+contract Derived is Base1, Base2 { ... }
+```
+
+The order in `is Base1, Base2` matters, especially when bases themselves share ancestors — the compiler uses C3 linearization to figure out which `super` call hits which contract.
+
+**Exercise I did:** built a small `Transferable` contract that lets the current owner transfer ownership to a new address, and then made `Collectible` inherit from it so a collectible could be transferred between owners using shared ownership logic instead of duplicating code.
+
+---
+
+## 13. What I will take with me out of the course
+
+- Solidity is small. The hard part is not the syntax, it is **gas-aware thinking** and **trust-aware design**.
+- Modifiers + custom errors + events together cover most of the "make this contract safe and observable" work.
+- The fallback function and function selectors finally made the EVM feel less mysterious to me.
+- Writing tests next to each contract (Foundry-style, in `test/Contract.t.sol`) was the change that actually made me confident in the code I shipped.
+- Inheritance is great for sharing intent, but every layer is one more thing to audit, so I now lean toward composition unless inheritance really earns its place.
+
+---
+
+## 14. References I kept open while studying
+
+- Alchemy University — Learn Solidity course
+- Solidity language docs (latest stable)
+- Ethereum Yellow Paper (skimmed, mostly for opcode + gas intuition)
+- Foundry book — for `forge test` patterns
